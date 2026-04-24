@@ -4,6 +4,24 @@ Este repositório contém a resolução detalhada do teste técnico proposto, ab
 
 ---
 
+## 🚀 Como Executar o Projeto (Guia Rápido)
+
+Pensando na facilidade de avaliação deste teste técnico, o repositório foi totalmente estruturado (Solution, Scripts e Configs) para rodar em poucos cliques:
+
+1. **Setup do Banco de Dados:** 
+   - Abra o SQL Server Management Studio (SSMS) ou similar.
+   - Execute o script `/database/setup_database.sql`. Ele já contém os comandos para criar o banco `PDVLegal_Teste`, a tabela de produtos e **30 registros de carga inicial** (mock data).
+   - *Nota:* O arquivo `Web.config` já aponta para a instância padrão `(localdb)\MSSQLLocalDB`. Se você usar `.\SQLEXPRESS`, basta ajustar a ConnectionString.
+2. **Rodando a Aplicação Web:** 
+   - Abra a solution `WebFormsRefactoring.sln` no Visual Studio.
+   - Aperte **F5** (IIS Express). O navegador já abrirá diretamente na listagem graças à configuração de `defaultDocument` no Web.config.
+3. **Validando a Observabilidade:**
+   - Durante a execução, o **Serilog** criará ou atualizará arquivos físicos de auditoria na nova pasta `/src/logs/` (caso ocorram erros não tratados).
+4. **Rodando os Testes Unitários (Moq + xUnit):**
+   - No Visual Studio, acesse o menu `Teste` > `Gerenciador de Testes` e clique em **Executar Tudo** para comprovar o isolamento da regra de negócio.
+
+---
+
 ## 1. Diagnóstico
 
 Abaixo estão listados os problemas identificados no código legado original, classificados por criticidade e detalhando os impactos de cada um.
@@ -105,3 +123,14 @@ Como o HTTP é naturalmente stateless (esquece entre requisições), a arquitetu
 * **Tráfego Excessivo de Rede / Views Pesadas:** Grids de dados muito cheias geram um arquivo de `ViewState` de 5, 10 ou mais Megabytes. Isso mata a banda de Internet de dispositivos lentos (Mobile) e do servidor para processar a codificação de strings, tornando cada requisição lerda.
 * **Complexidade Assíncrona e APIs modernas:** Em integrações onde é preciso atualizar só "um pedaço" da tela em tempo real sem afetar as lógicas atadas ao Server Side. O `UpdatePanel` introduziu Partial Postbacks mas trazia todo o peso subjacente; uma SPA (React) trabalha melhor.
 * **Testes de Software e Injeção:** A vinculação forte de regras de UI com classes que herdam de `System.Web.UI.Page` (Code-Behind) é praticamente impossível de isolar para Testes de Unidade rápidos. Fere a capacidade de integração contínua segura de grandes equipes.
+
+---
+
+## 🌟 BÔNUS / EXTRA: "Over-Delivery" de Arquitetura
+
+No tópico *Decisões Técnicas*, foi mencionado o que seria feito "se houvesse mais tempo" (Testes, Micro-ORMs, Logs). Para demonstrar domínio técnico prático, **todas essas melhorias foram ativamente implementadas neste repositório** como um *over-delivery* (entrega acima do esperado):
+
+1. **Separação em Camadas (SOLID):** O Code-Behind não acessa mais o Repositório diretamente. Foi criado um `ProdutoService` para blindar as regras de negócio e uma interface `IProdutoRepository` para garantir o princípio de Inversão de Dependência.
+2. **Micro-ORM Dapper:** O código longo e manual do `SqlDataReader` foi inteiramente substituído pelo Dapper, provando que o projeto utiliza as bibliotecas mais performáticas e modernas do ecossistema .NET para leitura de dados.
+3. **Observabilidade (Serilog):** Foi incluído o arquivo `Global.asax` e a biblioteca **Serilog**. Agora, qualquer `Exception` capturada não é apenas mostrada na tela, mas gravada fisicamente em um arquivo de log diário e rotativo na pasta `/logs/erros_data.txt`, padrão exigido em ambientes de alta disponibilidade.
+4. **Projeto de Testes Unitários:** Para provar a testabilidade do código pós-refatoração (algo notório por ser difícil no Web Forms clássico), foi adicionado o projeto `WebFormsRefactoring.Tests`. Utilizando **xUnit** e **Moq**, a classe `ProdutoService` tem suas regras de paginação ativamente testadas de forma isolada, sem tocar no banco de dados.

@@ -1,22 +1,29 @@
 using System;
 using System.Collections.Generic;
 using System.Configuration;
+using System.Configuration;
 using System.Web.UI.WebControls;
+using Serilog;
 
 namespace WebFormsRefactoring.Web
 {
     public partial class Produtos : System.Web.UI.Page
     {
-        private ProdutoRepository _produtoRepository;
-        
+        // Controles de tela (Substitui a necessidade do arquivo .designer.cs)
+        protected global::System.Web.UI.WebControls.Label lblMensagemErro;
+        protected global::System.Web.UI.WebControls.GridView gvProdutos;
+
+        private ProdutoService _produtoService;
+
         // Mantém a flexibilidade da manutenção indicando o tamanho padronizado das páginas
         private const int TamanhoDaPagina = 20;
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            // Em uma arquitetura moderna sênior, instanciaríamos este repositório via Injeção de Dependências.
+            // Composição Sênior: A tela conhece o serviço, o serviço conhece o contrato (interface) do repositório.
             string connStr = ConfigurationManager.ConnectionStrings["DefaultConnection"].ConnectionString;
-            _produtoRepository = new ProdutoRepository(connStr);
+            IProdutoRepository repo = new ProdutoRepository(connStr);
+            _produtoService = new ProdutoService(repo);
 
             // Regra Primária (Correção P1): Evitar recarga indevida durante PostBacks.
             if (!IsPostBack)
@@ -35,8 +42,8 @@ namespace WebFormsRefactoring.Web
 
                 int totalRegistros;
                 
-                // O Repositório faz a busca controlada e filtrada, e responde também quantos há no total do banco.
-                var produtos = _produtoRepository.ObterProdutosPaginados(paginaAtual, TamanhoDaPagina, out totalRegistros);
+                // O Serviço protege a regra de negócios e delega a busca ao repositório
+                var produtos = _produtoService.ObterProdutosPaginadosSeguros(paginaAtual, TamanhoDaPagina, out totalRegistros);
 
                 // Associamos os dados aos controles fortemente
                 gvProdutos.DataSource = produtos;
@@ -51,8 +58,8 @@ namespace WebFormsRefactoring.Web
             }
             catch (Exception ex)
             {
-                // Em produção sênior: aqui seria usado um provedor de log, como o Serilog:
-                // Log.Error(ex, "Falha ao carregar GridView de Produtos.");
+                // Observabilidade Sênior com Serilog
+                Log.Error(ex, "Falha ao carregar GridView de Produtos na página {Pagina}", paginaAtual);
 
                 lblMensagemErro.Text = "Ocorreu um erro interno ao tentar carregar a listagem de produtos. Por favor, tente mais tarde ou contate o suporte.";
                 lblMensagemErro.Visible = true;
